@@ -1,0 +1,15 @@
+{
+  "name": "traycheck",
+  "version": "1.0.0",
+  "description": "TrayCheck: browser-based surgical instrument counting prototype (educational, not for clinical use).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "eval": "node tools/run-eval.mjs",
+    "samples": "node tools/make-samples.mjs",
+    "test": "node tools/run-eval.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

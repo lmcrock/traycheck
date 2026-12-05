@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrayCheck — Surgical Instrument Inventory Assistant</title>
+  <meta name="description" content="Educational computer-vision prototype that counts separated surgical instruments in a photo. Runs entirely in your browser.">
+  <meta name="theme-color" content="#0A1F3C">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to the demo</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="TrayCheck home">
+        <img src="assets/favicon.svg" alt="" width="34" height="34">
+        <span class="brand-text"><strong>TrayCheck</strong><small>Surgical Instrument Inventory Assistant</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="index.html" aria-current="page">Live demo</a>
+        <a href="evaluation.html">Evaluation &amp; How It Works</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="disclaimer-bar" role="note">
+    <div class="container">
+      <strong>Educational prototype.</strong> Not validated for clinical use. TrayCheck must never replace required surgical counts or facility count policy.
+    </div>
+  </div>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Computer vision for tray preparation &amp; inventory</p>
+          <h1>Count the instruments on a tray from a single photo.</h1>
+          <p class="lead">Lay instruments apart on a contrasting drape, photograph the tray, and TrayCheck outlines, numbers and measures every item it finds. Everything runs on your device. No upload, no account.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" id="hero-sample" type="button">Try the sample tray</button>
+            <label class="btn btn-ghost btn-lg" for="file-input">Upload a photo</label>
+            <label class="btn btn-ghost btn-lg" for="camera-input">Take a photo</label>
+          </div>
+          <ul class="hero-points">
+            <li>Processed locally in your browser</li>
+            <li>Thresholding, edge detection and contour analysis</li>
+            <li>Adjustable sensitivity</li>
+          </ul>
+        </div>
+        <div class="hero-steps" aria-label="How to use">
+          <ol>
+            <li><span>1</span><div><strong>Separate</strong> instruments on a solid blue or green drape. Nothing should touch or overlap.</div></li>
+            <li><span>2</span><div><strong>Photograph</strong> from directly above with the whole tray in frame. Avoid glare.</div></li>
+            <li><span>3</span><div><strong>Review</strong> the numbered outlines and compare the total with your count sheet.</div></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="workspace" class="workspace container" aria-label="Instrument counting workspace">
+      <input type="file" id="file-input" accept="image/*" hidden>
+      <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+
+      <aside class="panel controls" aria-label="Image and detection settings">
+        <h2 class="panel-title">1 · Image</h2>
+        <div class="source-buttons">
+          <label class="btn btn-secondary" for="file-input">Upload photo</label>
+          <label class="btn btn-secondary" for="camera-input">Take photo</label>
+        </div>
+        <p class="hint">Or drop an image onto the viewer. Samples (computer-rendered):</p>
+        <div class="sample-list" role="group" aria-label="Sample images">
+          <button type="button" class="sample-chip" data-sample="assets/sample-tray.jpg" data-expected="10">Basic tray (10)</button>
+          <button type="button" class="sample-chip" data-sample="assets/sample-scattered.jpg" data-expected="7">Scattered (7)</button>
+          <button type="button" class="sample-chip" data-sample="assets/sample-overlap.jpg" data-expected="6">Challenge: overlap (6)</button>
+        </div>
+
+        <h2 class="panel-title">2 · Detection</h2>
+        <div class="field">
+          <div class="field-head"><label for="sensitivity">Sensitivity</label><output id="sensitivity-out" for="sensitivity">50</output></div>
+          <input type="range" id="sensitivity" min="0" max="100" step="1" value="50">
+          <div class="range-legend"><span>Strict</span><span>Finds fainter items</span></div>
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="min-size">Ignore objects smaller than</label><output id="min-size-out" for="min-size">0.10 %</output></div>
+          <input type="range" id="min-size" min="0.02" max="1.5" step="0.01" value="0.10">
+          <div class="range-legend"><span>Tiny specks</span><span>Large only</span></div>
+        </div>
+
+        <details class="advanced">
+          <summary>Advanced settings</summary>
+          <div class="field">
+            <label for="method">Thresholding method</label>
+            <select id="method">
+              <option value="otsu">Otsu global threshold</option>
+              <option value="adaptive">Adaptive mean threshold</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="channel">Intensity channel</label>
+            <select id="channel">
+              <option value="color">Colour distance from drape</option>
+              <option value="gray">Grayscale difference from drape</option>
+            </select>
+          </div>
+          <label class="check"><input type="checkbox" id="use-edges" checked> Canny edge gap-bridging</label>
+          <label class="check"><input type="checkbox" id="edge-validation" checked> Reject outlines with weak edges (glare/shadow)</label>
+          <label class="check"><input type="checkbox" id="show-boxes" checked> Show oriented bounding boxes</label>
+          <button type="button" class="btn btn-link" id="reset-settings">Reset to defaults</button>
+        </details>
+
+        <h2 class="panel-title">3 · Reconcile</h2>
+        <div class="field">
+          <label for="expected">Expected count from tray list <span class="optional">(optional)</span></label>
+          <input type="number" id="expected" min="0" max="500" inputmode="numeric" placeholder="e.g. 10">
+        </div>
+      </aside>
+
+      <div class="results">
+        <div class="panel summary" id="summary" aria-live="polite">
+          <div class="count-block">
+            <span class="count-label">Detected instruments</span>
+            <span class="count-value" id="count-value">–</span>
+          </div>
+          <div class="summary-body">
+            <div id="reconcile" class="reconcile" hidden></div>
+            <p class="status" id="status">Choose a sample or add a photo to begin.</p>
+            <ul class="flag-list" id="flag-list"></ul>
+          </div>
+        </div>
+
+        <div class="viewer-grid">
+          <figure class="panel viewer">
+            <figcaption class="viewer-head"><h3>Original</h3><span class="muted" id="orig-meta"></span></figcaption>
+            <div class="canvas-wrap" id="drop-zone">
+              <canvas id="original-canvas" aria-label="Original image"></canvas>
+              <div class="empty-state" id="empty-state">
+                <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="17" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 36l11-11 8 8 6-6 10 10" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+                <p>Drop a tray photo here</p>
+                <button type="button" class="btn btn-primary" id="empty-sample">Load the sample tray</button>
+              </div>
+            </div>
+          </figure>
+          <figure class="panel viewer">
+            <figcaption class="viewer-head">
+              <h3>Processed</h3>
+              <div class="seg" role="tablist" aria-label="Processed view">
+                <button type="button" role="tab" data-view="result" aria-selected="true">Result</button>
+                <button type="button" role="tab" data-view="float" aria-selected="false">Filtered</button>
+                <button type="button" role="tab" data-view="mask" aria-selected="false">Threshold</button>
+                <button type="button" role="tab" data-view="edges" aria-selected="false">Edges</button>
+                <button type="button" role="tab" data-view="components" aria-selected="false">Contours</button>
+              </div>
+            </figcaption>
+            <div class="canvas-wrap"><canvas id="processed-canvas" aria-label="Processed image"></canvas></div>
+            <p class="stage-caption" id="stage-caption">Numbered outlines of every detected object.</p>
+            <div class="viewer-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="download" disabled>Download annotated image</button>
+            </div>
+          </figure>
+        </div>
+
+        <div class="panel">
+          <div class="panel-row">
+            <h3>Detected objects &amp; shape measurements</h3>
+            <span class="muted small">Pixel units at processing resolution</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="object-table">
+              <thead><tr>
+                <th scope="col">#</th><th scope="col">Shape descriptor</th><th scope="col">Length × width</th>
+                <th scope="col">Area</th><th scope="col">Holes</th><th scope="col">Elongation</th>
+                <th scope="col">Solidity</th><th scope="col">Edge support</th><th scope="col">Review</th>
+              </tr></thead>
+              <tbody><tr><td colspan="9" class="muted">No image processed yet.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="small muted">Shape descriptors are geometric only (rings, elongation). TrayCheck does not identify instrument types.</p>
+        </div>
+
+        <div class="panel tips">
+          <h3>Getting a reliable count</h3>
+          <ul>
+            <li><strong>Separate every instrument.</strong> Touching or crossed items merge into one outline. Open ratcheted instruments and lay them flat.</li>
+            <li><strong>Use a solid, contrasting drape</strong> (blue or green). Steel on grey or white towels gives weak contrast.</li>
+            <li><strong>Shoot straight down</strong>, with even light and no bright reflections. Keep the tray edges out of frame if possible.</li>
+            <li><strong>Check amber outlines.</strong> They are much larger than typical and may be two instruments.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>TrayCheck</strong> is an educational inventory prototype for a computer-vision course. It is <strong>not a medical device</strong>, has not been validated for clinical use, and must never replace the required surgical count performed by the surgical team under facility policy.</p>
+      <p class="muted">All processing happens on this device. No images are uploaded or stored. · <a href="evaluation.html">Evaluation &amp; How It Works</a></p>
+    </div>
+  </footer>
+</body>
+</html>

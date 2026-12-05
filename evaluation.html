@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evaluation &amp; How It Works — TrayCheck</title>
+  <meta name="description" content="Live, reproducible evaluation of the TrayCheck instrument-counting pipeline on synthetic test images, with failure analysis and technique explanations.">
+  <meta name="theme-color" content="#0A1F3C">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/evaluation.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#results">Skip to results</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="TrayCheck home">
+        <img src="assets/favicon.svg" alt="" width="34" height="34">
+        <span class="brand-text"><strong>TrayCheck</strong><small>Surgical Instrument Inventory Assistant</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="index.html">Live demo</a>
+        <a href="evaluation.html" aria-current="page">Evaluation &amp; How It Works</a>
+      </nav>
+    </div>
+  </header>
+  <div class="disclaimer-bar" role="note">
+    <div class="container"><strong>Educational prototype.</strong> Not validated for clinical use. TrayCheck must never replace required surgical counts or facility count policy.</div>
+  </div>
+
+  <section class="page-hero">
+    <div class="container">
+      <h1>Evaluation &amp; How It Works</h1>
+      <p>Every number on this page is computed <strong>live in your browser</strong>. The page generates reproducible synthetic test images from fixed random seeds, runs the same detection code used by the live demo, and compares each detected count with the known ground truth. Nothing here is typed in by hand.</p>
+      <nav class="toc" aria-label="On this page">
+        <a href="#results">Results</a>
+        <a href="#comparison">Configurations &amp; held-out set</a>
+        <a href="#failures">Failure cases</a>
+        <a href="#how">How it works</a>
+        <a href="#method">Methodology</a>
+        <a href="#limits">Limitations</a>
+      </nav>
+    </div>
+  </section>
+
+  <main class="container doc">
+    <section id="results" class="panel" aria-labelledby="results-h">
+      <h2 id="results-h">Benchmark results (default settings)</h2>
+      <p class="muted" id="run-status">Preparing synthetic images…</p>
+      <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+      <div class="metrics" id="metrics" aria-live="polite">
+        <div class="metric"><span class="k">Test images</span><span class="v" id="m-n">–</span><span class="d">known ground-truth counts</span></div>
+        <div class="metric"><span class="k">Exact-count accuracy</span><span class="v" id="m-acc">–</span><span class="d" id="m-acc-d">images where detected = expected</span></div>
+        <div class="metric"><span class="k">Mean absolute count error</span><span class="v" id="m-mae">–</span><span class="d">instruments per image</span></div>
+        <div class="metric"><span class="k">Instruments</span><span class="v" id="m-tot">–</span><span class="d">detected / expected (all images)</span></div>
+        <div class="metric"><span class="k">Mean runtime</span><span class="v" id="m-ms">–</span><span class="d">per 480×360 image, on this device</span></div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="bench-table">
+          <thead><tr><th scope="col">Detection (click to enlarge)</th><th scope="col">ID</th><th scope="col">Scenario</th><th scope="col">Expected</th><th scope="col">Detected</th><th scope="col">Error</th><th scope="col">Result</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="comparison" class="panel" aria-labelledby="cmp-h">
+      <h2 id="cmp-h">Configuration comparison &amp; held-out set</h2>
+      <p>To show that each technique does real work, the same 24 benchmark images are re-run with parts of the pipeline changed or switched off. A <strong>held-out set</strong> uses the same 24 scenario recipes with new random seeds, so it has different instruments, positions, angles and noise. It was added after the pipeline parameters were frozen and was never used for tuning.</p>
+      <div class="table-scroll">
+        <table class="data-table" id="cmp-table">
+          <thead><tr><th scope="col">Test set / configuration</th><th scope="col">Images</th><th scope="col">Exact</th><th scope="col">Accuracy</th><th scope="col">MAE</th><th scope="col">Mean signed error</th><th scope="col">Images with errors</th></tr></thead>
+          <tbody><tr><td colspan="7" class="muted">Waiting for the benchmark to finish…</td></tr></tbody>
+        </table>
+      </div>
+      <details class="advanced" id="holdout-details">
+        <summary>Show every held-out image</summary>
+        <div class="table-scroll">
+          <table class="data-table" id="holdout-table">
+            <thead><tr><th scope="col">Detection</th><th scope="col">ID</th><th scope="col">Scenario</th><th scope="col">Expected</th><th scope="col">Detected</th><th scope="col">Error</th><th scope="col">Result</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section id="failures" class="panel" aria-labelledby="fail-h">
+      <h2 id="fail-h">Failure cases &amp; stress tests</h2>
+      <p>The four stress scenes below deliberately break the operating assumptions: instruments must be separated and must contrast with the drape. Each is processed live, and the result badge reflects what actually happened in this run. Any benchmark or held-out image that the default pipeline gets wrong is also listed here automatically, with diagnostics.</p>
+      <div class="case-grid" id="cases"><p class="muted">Running stress tests…</p></div>
+    </section>
+
+    <section id="how" class="panel" aria-labelledby="how-h">
+      <h2 id="how-h">How it works</h2>
+      <p>TrayCheck uses a classical computer-vision pipeline written in dependency-free JavaScript (an equivalent of the OpenCV operations used in the course). It runs entirely on the device, and the same code drives this page, the live demo and the command-line evaluator.</p>
+      <ol class="pipeline">
+        <li><div><h3>Drape model &amp; foreground channel <span class="lab-tag">Labs 01–02 · preparation</span></h3>
+          <p>The background (drape) colour is estimated as the per-channel <em>median</em> of a thin band around the image border. Each pixel's Euclidean RGB distance from that colour forms a single "foreground-ness" channel. Steel is far from a blue or green drape, so instruments become bright and the drape dark, whatever the drape colour. A grayscale-difference channel is available as an alternative.</p></div></li>
+        <li><div><h3>Gaussian filtering <span class="lab-tag">Group A · Lab 08</span></h3>
+          <p>A separable Gaussian low-pass filter (σ ≈ 1 px at 640 px width, scaled with image size) suppresses sensor noise and drape weave before thresholding. This removes isolated noisy pixels that would otherwise become false specks.</p></div></li>
+        <li><div><h3>Global (Otsu) or adaptive thresholding <span class="lab-tag">Group A · Labs 01–02</span></h3>
+          <p><strong>Otsu's method</strong> (default) chooses the global threshold that maximises the between-class variance of the histogram. A noise-floor guard keeps the threshold above the border median + 4σ, where σ is estimated from neighbour differences so lighting gradients do not inflate it. The <strong>sensitivity</strong> slider scales the threshold (×1.4 strict … ×0.6 sensitive). <strong>Adaptive mean thresholding</strong> compares each pixel with the mean of a local window computed from an integral image. It is more robust to uneven lighting.</p></div></li>
+        <li><div><h3>Canny edge detection <span class="lab-tag">Group A · Lab 08</span></h3>
+          <p>Sobel gradients, non-maximum suppression and hysteresis (high threshold = a sensitivity-dependent fraction of the 98th-percentile gradient magnitude, low = 0.4 × high) produce thin edge chains. Edges do two real jobs: <strong>(a) gap-bridging</strong>, where edge chains that touch the thresholded mask are added to it so broken outlines (glare bands, thin tips) can be closed; and <strong>(b) edge-support validation</strong>, where candidate objects with less than 20% of their contour on a Canny edge are rejected as soft-edged glare or shadow.</p></div></li>
+        <li><div><h3>Morphological clean-up <span class="lab-tag">Lab 08 → Lab 05</span></h3>
+          <p>Closing joins hairline breaks, hole filling closes finger rings (after first recording them as holes for the shape descriptor), and a 3×3 opening removes one-pixel spurs.</p></div></li>
+        <li><div><h3>Contours, counting &amp; shape measurement <span class="lab-tag">Group B · Lab 05</span></h3>
+          <p>Connected-component labelling (8-connectivity) counts objects. Components below the minimum-size slider are discarded. The outer boundary of each object is traced with Moore-neighbour contour following. TrayCheck then measures area, perimeter, centroid, the orientation and principal axes from second-order image moments, an oriented bounding box, elongation, circularity (4πA/P²), convex-hull solidity, and the number of enclosed holes. Objects larger than 2.5 × the median area are flagged amber as possible overlaps.</p></div></li>
+      </ol>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th scope="col">Required technique</th><th scope="col">Course lab</th><th scope="col">Where it does real work</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><td>Global / adaptive thresholding</td><td>Group A, Labs 01–02</td><td>Produces the foreground mask that every later step builds on</td><td><code>js/cv/imageops.js</code>: <code>otsuThreshold</code>, <code>thresholdAdaptive</code></td></tr>
+            <tr><td>Filtering &amp; edge detection</td><td>Group A, Lab 08</td><td>Gaussian denoising; Canny gap-bridging and edge-support rejection (see comparison table)</td><td><code>js/cv/imageops.js</code>: <code>gaussianBlur</code>, <code>sobel</code>, <code>canny</code></td></tr>
+            <tr><td>Contours, counting &amp; shape measurement</td><td>Group B, Lab 05</td><td>The count itself, numbered outlines, oriented boxes, measurement table, overlap flags</td><td><code>js/cv/contours.js</code>, <code>js/cv/pipeline.js</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="method" class="panel" aria-labelledby="method-h">
+      <h2 id="method-h">Evaluation methodology</h2>
+      <div class="two-col">
+        <div>
+          <h3>Synthetic test images</h3>
+          <p>Each scene is rendered by <code>js/cv/synth.js</code> from a recipe and a fixed seed for a <em>mulberry32</em> pseudo-random generator. Seven instrument-like shapes (scalpel, scissors, hemostat, needle holder, thumb forceps, retractor, probe) are built from signed-distance-field capsules, rings and polygons. They are placed without overlap (capsule-distance collision test, minimum gap 4–10 px), then rendered with anti-aliasing, metallic shading, soft drop shadows, drape weave texture, illumination gradients and Gaussian sensor noise. The <strong>ground-truth count is the number of instruments rendered</strong>, so labels are exact.</p>
+          <p>The benchmark has 24 scenes (1–12 instruments; blue, green, teal, navy, dark-grey and white drapes; heavy noise; ±35% lighting gradients; strong shadows; small, large, ringed and thin instruments; 4 px spacing). The held-out set re-seeds the same recipes.</p>
+        </div>
+        <div>
+          <h3>Metrics</h3>
+          <ul>
+            <li><strong>Exact-count accuracy</strong>: fraction of images where detected count = expected count. This is the metric that matters for a count.</li>
+            <li><strong>Mean absolute count error (MAE)</strong>: mean of |detected − expected| over images.</li>
+            <li><strong>Mean signed error</strong>: negative means undercounting (missed or merged instruments); positive means overcounting.</li>
+          </ul>
+          <h3>Reproduce it</h3>
+          <p>Run <code>node tools/run-eval.mjs</code> (Node 18+, no dependencies) to print the same numbers in a terminal. Seeds are fixed, so results are identical across runs and machines.</p>
+          <p class="callout">Development note: during development, benchmark scene B15 (strong lighting gradient) exposed a bug in the noise-floor estimate, which was fixed. The benchmark therefore influenced the design and is <em>not</em> an unbiased test. That is why the held-out set exists.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="limits" class="panel" aria-labelledby="limits-h">
+      <h2 id="limits-h">Limitations</h2>
+      <div class="two-col">
+        <div>
+          <h3>Of synthetic testing</h3>
+          <ul>
+            <li>The renderer and the detector were written by the same author and share assumptions (flat drape, top-down view, matte-ish steel). High synthetic scores therefore <strong>overstate</strong> real-world accuracy.</li>
+            <li>Real photos contain specular highlights, perspective distortion, motion blur, JPEG artefacts, cluttered trays, tray walls, wrappers, indicator tape and stringers, none of which are modelled.</li>
+            <li>Real instruments are far more varied (and often similar to each other) than seven idealised shapes.</li>
+            <li>52 synthetic images (24 benchmark, 24 held-out, 4 stress) are a small sample. A real evaluation needs many annotated photos from real trays and lighting conditions.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Of the method</h3>
+          <ul>
+            <li>Touching or overlapping instruments merge into one object (see failure cases). There is no watershed or learned splitting.</li>
+            <li>Low drape contrast and strong uneven lighting (with the global threshold) cause missed or merged objects.</li>
+            <li>It counts <em>objects</em>, not instrument types. It cannot tell you <em>which</em> instrument is missing, and it does not detect sponges, sharps or needles.</li>
+            <li>Assumes the border of the photo is mostly drape.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="callout warn"><strong>Not for clinical use.</strong> TrayCheck is an educational inventory prototype. It has not been clinically validated and must never replace the required surgical count performed by the surgical team under AORN guidance and facility policy.</p>
+    </section>
+  </main>
+
+  <dialog id="zoom">
+    <div class="dialog-head"><strong id="zoom-title">Detail</strong><button type="button" class="btn btn-secondary btn-sm" id="zoom-close">Close</button></div>
+    <div class="dialog-body">
+      <figure><canvas id="zoom-orig"></canvas><figcaption class="small muted">Synthetic input</figcaption></figure>
+      <figure><canvas id="zoom-annot"></canvas><figcaption class="small muted">Detection (numbered contours)</figcaption></figure>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>TrayCheck</strong> is an educational inventory prototype for a computer-vision course. It is <strong>not a medical device</strong>, has not been validated for clinical use, and must never replace the required surgical count.</p>
+      <p class="muted">All processing happens on this device. · <a href="index.html">Back to the live demo</a></p>
+    </div>
+  </footer>
+</body>
+</html>
